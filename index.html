@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CPU Scheduling Simulator</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        header {
+            background: rgba(0,0,0,0.2);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            text-align: center;
+            color: white;
+        }
+
+        nav {
+            margin-top: 10px;
+        }
+
+        nav button {
+            background: white;
+            border: none;
+            margin: 5px;
+            padding: 10px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        nav button:hover {
+            background: #ffd369;
+        }
+
+        .container {
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            width: 90%;
+            max-width: 700px;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            display: none;
+            animation: fadeIn 0.4s ease-in-out;
+        }
+
+        .active {
+            display: block;
+        }
+
+        h2 {
+            margin-bottom: 10px;
+            color: #444;
+        }
+
+        p {
+            margin-bottom: 15px;
+            color: #666;
+        }
+
+        textarea, input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        button.run {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px;
+            width: 100%;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button.run:hover {
+            background: #5a67d8;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 15px;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+        }
+
+        td, th {
+            padding: 10px;
+            text-align: center;
+        }
+
+        tr:nth-child(even) {
+            background: #f2f2f2;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>CPU Scheduling Simulator</h1>
+    <nav>
+        <button onclick="showPage('home')">Home</button>
+        <button onclick="showPage('fcfs')">FCFS</button>
+        <button onclick="showPage('sjf')">SJF</button>
+        <button onclick="showPage('priority')">Priority</button>
+        <button onclick="showPage('rr')">Round Robin</button>
+    </nav>
+</header>
+
+<div class="container">
+
+    <div id="home" class="card active">
+        <h2>Dashboard</h2>
+        <p>Select an algorithm to simulate CPU scheduling. Enter process details and view results instantly.</p>
+    </div>
+
+    <div id="fcfs" class="card">
+        <h2>FCFS</h2>
+        <p>Executes processes in arrival order.</p>
+        <textarea id="fcfsInput" placeholder="Arrival Time Burst Time&#10;0 5&#10;1 3"></textarea>
+        <button class="run" onclick="runFCFS()">Run Simulation</button>
+        <div id="fcfsOutput"></div>
+    </div>
+
+    <div id="sjf" class="card">
+        <h2>SJF</h2>
+        <p>Shortest job executes first.</p>
+        <textarea id="sjfInput" placeholder="Arrival Time Burst Time"></textarea>
+        <button class="run" onclick="runSJF()">Run Simulation</button>
+        <div id="sjfOutput"></div>
+    </div>
+
+    <div id="priority" class="card">
+        <h2>Priority Scheduling</h2>
+        <p>Lower number = higher priority.</p>
+        <textarea id="priorityInput" placeholder="AT BT Priority"></textarea>
+        <button class="run" onclick="runPriority()">Run Simulation</button>
+        <div id="priorityOutput"></div>
+    </div>
+
+    <div id="rr" class="card">
+        <h2>Round Robin</h2>
+        <p>Each process gets equal CPU time.</p>
+        <input id="quantum" placeholder="Enter Time Quantum">
+        <textarea id="rrInput" placeholder="Arrival Time Burst Time"></textarea>
+        <button class="run" onclick="runRR()">Run Simulation</button>
+        <div id="rrOutput"></div>
+    </div>
+
+</div>
+
+<script>
+function showPage(page) {
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+    document.getElementById(page).classList.add('active');
+}
+
+function parseInput(text, hasPriority=false) {
+    let lines = text.trim().split("\n");
+    return lines.map((line, i) => {
+        let parts = line.trim().split(" ").map(Number);
+        return {
+            id: "P" + (i+1),
+            at: parts[0],
+            bt: parts[1],
+            p: hasPriority ? parts[2] : 0
+        };
+    });
+}
+
+function display(result, id) {
+    let html = "<table><tr><th>Process</th><th>WT</th><th>TAT</th></tr>";
+    result.forEach(r => {
+        html += `<tr><td>${r.id}</td><td>${r.wt}</td><td>${r.tat}</td></tr>`;
+    });
+    html += "</table>";
+    document.getElementById(id).innerHTML = html;
+}
+
+/* FCFS */
+function runFCFS() {
+    let p = parseInput(document.getElementById("fcfsInput").value);
+    p.sort((a,b)=>a.at-b.at);
+
+    let time = 0;
+    p.forEach(proc => {
+        if(time < proc.at) time = proc.at;
+        proc.wt = time - proc.at;
+        time += proc.bt;
+        proc.tat = proc.wt + proc.bt;
+    });
+
+    display(p, "fcfsOutput");
+}
+
+/* SJF */
+function runSJF() {
+    let p = parseInput(document.getElementById("sjfInput").value);
+    p.sort((a,b)=>a.bt-b.bt);
+
+    let time = 0;
+    p.forEach(proc => {
+        proc.wt = time;
+        time += proc.bt;
+        proc.tat = proc.wt + proc.bt;
+    });
+
+    display(p, "sjfOutput");
+}
+
+/* Priority */
+function runPriority() {
+    let p = parseInput(document.getElementById("priorityInput").value, true);
+    p.sort((a,b)=>a.p-b.p);
+
+    let time = 0;
+    p.forEach(proc => {
+        proc.wt = time;
+        time += proc.bt;
+        proc.tat = proc.wt + proc.bt;
+    });
+
+    display(p, "priorityOutput");
+}
+
+/* Round Robin */
+function runRR() {
+    let quantum = parseInt(document.getElementById("quantum").value);
+    let p = parseInput(document.getElementById("rrInput").value);
+
+    let queue = [...p];
+    let time = 0;
+
+    p.forEach(proc => {
+        proc.remaining = proc.bt;
+        proc.wt = 0;
+    });
+
+    while(queue.length > 0) {
+        let proc = queue.shift();
+
+        if(proc.remaining > quantum) {
+            time += quantum;
+            proc.remaining -= quantum;
+            queue.push(proc);
+        } else {
+            time += proc.remaining;
+            proc.wt = time - proc.bt;
+            proc.remaining = 0;
+        }
+    }
+
+    p.forEach(proc => proc.tat = proc.wt + proc.bt);
+
+    display(p, "rrOutput");
+}
+</script>
+
+</body>
+</html>
